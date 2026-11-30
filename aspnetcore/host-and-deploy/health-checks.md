@@ -5,7 +5,7 @@ author: tdykstra
 description: Learn how to set up health checks for ASP.NET Core infrastructure, such as apps and databases.
 monikerRange: '>= aspnetcore-3.1'
 ms.author: tdykstra
-ms.date: 02/25/2026
+ms.date: 11/30/2026
 uid: host-and-deploy/health-checks
 ---
 # Health checks in ASP.NET Core
@@ -125,6 +125,7 @@ Although running health checks manually from a browser isn't a common scenario, 
 * [Filter health checks](#filter-health-checks)
 * [Customize the HTTP status code](#customize-the-http-status-code)
 * [Suppress cache headers](#suppress-cache-headers)
+* [Set a timeout](#set-a-timeout)
 * [Customize output](#customize-output)
 
 ### Filter health checks
@@ -146,6 +147,31 @@ Use <xref:Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions.Resul
 <xref:Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions.AllowCachingResponses> controls whether the health checks middleware adds HTTP headers to a probe response to prevent response caching. If the value is `false` (default), the middleware sets or overrides the `Cache-Control`, `Expires`, and `Pragma` headers to prevent response caching. If the value is `true`, the middleware doesn't modify the cache headers of the response:
 
 :::code language="csharp" source="~/host-and-deploy/health-checks/samples/8.x/HealthChecksSample/Snippets/Program.cs" id="snippet_MapHealthChecksAllowCachingResponses":::
+
+:::moniker range=">= aspnetcore-12.0"
+
+### Set a timeout
+
+By default, the health checks middleware waits for all selected health checks to complete or for the request to be aborted. A health check that hangs, such as a dependency that stops responding, can cause the probe request to hang too. Set the `HealthCheckOptions.Timeout` property to bound how long the middleware waits:
+
+```csharp
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    Timeout = TimeSpan.FromSeconds(5),
+});
+```
+
+The default value is `null`, which doesn't apply a timeout. When the timeout elapses:
+
+* Pending health checks are canceled through their `CancellationToken`.
+* The middleware responds with a health report whose status is <xref:Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy>.
+* The HTTP status code is determined by `ResultStatusCodes` (503 Service Unavailable by default), and the response body is written by the configured `ResponseWriter`.
+
+Setting `Timeout` to zero or a negative value throws an <xref:System.ArgumentOutOfRangeException>.
+
+The timeout applies to the whole endpoint. It complements per-registration timeouts set when registering a health check with `AddCheck`.
+
+:::moniker-end
 
 ### Customize output
 
